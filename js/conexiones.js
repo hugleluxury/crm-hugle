@@ -3,7 +3,7 @@
 import * as db from './db.js';
 import { $, esc, icono, aviso, modal, datosForm, descargar, hoyISO, fecha, conexion, enlaceWhatsApp, enlaceCorreo, archivoICS } from './util.js';
 import { importarCSV } from './vistas.js';
-import { conexionesPlataforma, conectarPlataforma, quitarPlataforma, marcaVisible, URL_HUGLE } from './plataforma.js';
+import { conexionesPlataforma, conectarPlataforma, quitarPlataforma, vueltaWhatsApp, marcaVisible, URL_HUGLE } from './plataforma.js';
 
 const PREFIJOS = [['34', 'España (+34)'], ['351', 'Portugal (+351)'], ['52', 'México (+52)'], ['57', 'Colombia (+57)'], ['54', 'Argentina (+54)'], ['56', 'Chile (+56)'], ['51', 'Perú (+51)'], ['593', 'Ecuador (+593)'], ['58', 'Venezuela (+58)'], ['1', 'EE. UU. (+1)'], ['44', 'Reino Unido (+44)'], ['33', 'Francia (+33)'], ['49', 'Alemania (+49)'], ['39', 'Italia (+39)']];
 const VIAS = { app: 'La app de correo del dispositivo', gmail: 'Gmail', outlook: 'Outlook / Hotmail' };
@@ -126,8 +126,8 @@ function cuerpoWA(s, auto) {
 // entera hacia abajo al llegar) y se repinta solo si la respuesta trae algo distinto.
 export async function tarjetaConexiones(el, ctx, waFresco) {
   const c = await leerConexiones();
-  const m = location.hash.match(/conexion=whatsapp&(ok=1|error=([^&]*))/);
-  if (m) { history.replaceState(null, '', location.pathname + location.search); aviso(m[2] ? 'WhatsApp: ' + decodeURIComponent(m[2]) : 'WhatsApp Business conectado'); }
+  const v = await vueltaWhatsApp();
+  if (v && !v.avisado) { v.avisado = true; aviso(v.ok ? 'WhatsApp Business conectado' : 'WhatsApp: ' + (v.error || 'sin permiso')); }
   const wa = waFresco !== undefined ? waFresco : await db.ajuste('waEstado', null);
   if (waFresco === undefined) estadoWA().then((n) => { if (n !== undefined && el.isConnected && huellaWA(n) !== huellaWA(wa)) tarjetaConexiones(el, ctx, n); });
   CONEXIONES.wabusiness = {

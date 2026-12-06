@@ -154,9 +154,30 @@ enviadores.whatsapp = async (a) => {
   await responderWA(a.conversacion, a.texto);
   if (a.contacto) await registrar(a.contacto, 'mensaje', `WhatsApp enviado: ${a.texto}`);
 };
+// Vuelta de «Conectar WhatsApp» (#conexion=whatsapp&confirmar=… o &error=…). Se lee al cargar, antes de que nada borre
+// el #fragmento. La conexión queda pendiente hasta confirmarla con la sesión de esta cuenta (seguridad 06-12-2026).
+const VUELTA_WA = (() => {
+  const m = new URLSearchParams(location.hash.slice(1));
+  if (m.get('conexion') !== 'whatsapp') return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  return { confirmar: m.get('confirmar'), ok: !!m.get('ok'), error: m.get('error') };
+})();
+let confirmandoWA = null;
+export function vueltaWhatsApp() {
+  if (!VUELTA_WA) return Promise.resolve(null);
+  return confirmandoWA ||= (async () => {
+    const v = { ...VUELTA_WA };
+    if (v.confirmar) {
+      try { await api('/v1/conexiones/confirmar', { metodo: 'POST', cuerpo: { n: v.confirmar }, tiempo: 20000 }); v.ok = true; }
+      catch (e) { v.ok = false; v.error = e.message; }
+    }
+    if (v.ok) await db.fijar('waConectado', true);
+    return v;
+  })();
+}
 let leyendoWA = false;
 export async function recogerWhatsApp(cargar) {
-  if (/conexion=whatsapp&ok=1/.test(location.hash)) await db.fijar('waConectado', true);
+  await vueltaWhatsApp();
   if (leyendoWA || !navigator.onLine || !leer()?.sesion || !(await db.ajuste('waConectado', false))) return 0;
   leyendoWA = true;
   let n = 0;
